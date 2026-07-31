@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-palette="aurora">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0b1f" />
+  <title>Mystic Square — Premium Sliding Puzzle</title>
+
+  <!-- ⚡ Blocking script: apply saved theme BEFORE first paint → prevents flicker -->
+  <script>
+    (function () {
+      try {
+        var root = document.documentElement;
+        var theme = localStorage.getItem('mystic_theme');
+        var palette = localStorage.getItem('mystic_palette');
+        if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
+        if (palette) root.setAttribute('data-palette', palette);
+        // Keep meta theme-color in sync early
+        var mc = theme === 'light' ? '#f5f6fa' : '#0b0b1f';
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', mc);
+      } catch (e) { /* storage unavailable — fall through to defaults */ }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Ambient background orbs -->
+  <div class="bg-orbs" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <main class="app">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo">✦</div>
+        <div>
+          <h1>Mystic Square</h1>
+          <p class="brand-sub">Premium Sliding Puzzle</p>
+        </div>
+      </div>
+      <!-- Day/Night toggle — contains BOTH icons; CSS shows the right one -->
+      <button id="themeToggle" class="icon-btn" aria-label="Toggle day/night theme">
+        <!-- Sun icon (visible in LIGHT mode) -->
+        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+        </svg>
+        <!-- Moon icon (visible in DARK mode) -->
+        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Stats bar -->
+    <section class="stats" aria-label="Game statistics">
+      <div class="stat">
+        <span class="stat-label">Moves</span>
+        <span class="stat-value" id="moves">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Time</span>
+        <span class="stat-value" id="time">00:00</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Best</span>
+        <span class="stat-value" id="best">—</span>
+      </div>
+    </section>
+
+    <!-- Board -->
+    <section class="board-wrap">
+      <div id="board" class="board" role="grid" aria-label="Puzzle board"></div>
+    </section>
+
+    <!-- Controls -->
+    <section class="controls">
+      <div class="control-group">
+        <label for="sizeSelect">Size</label>
+        <div class="seg" id="sizeSelect" role="tablist">
+          <button data-size="3" class="seg-btn active">3×3</button>
+          <button data-size="4" class="seg-btn">4×4</button>
+          <button data-size="5" class="seg-btn">5×5</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="themeSelect">Palette</label>
+        <div class="seg" id="themeSelect" role="tablist">
+          <button data-palette="aurora" class="seg-btn active">Aurora</button>
+          <button data-palette="sunset" class="seg-btn">Sunset</button>
+          <button data-palette="ocean" class="seg-btn">Ocean</button>
+          <button data-palette="mono" class="seg-btn">Mono</button>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="shuffleBtn" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          Shuffle
+        </button>
+        <button id="previewBtn" class="btn btn-ghost">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          Preview
+        </button>
+        <button id="resetBtn" class="btn btn-ghost">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          Reset
+        </button>
+        <label class="btn btn-ghost file-btn">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Image
+          <input type="file" id="imageInput" accept="image/*" hidden />
+        </label>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>Tap or drag tiles · Arrow keys to play · Built with ♥</p>
+    </footer>
+  </main>
+
+  <!-- Win modal -->
+  <div id="winModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="winTitle" hidden>
+    <div class="modal-card">
+      <div class="win-sparkle">✦</div>
+      <h2 id="winTitle">Solved!</h2>
+      <p class="win-sub">You completed the puzzle beautifully.</p>
+      <div class="win-stats">
+        <div><span>Moves</span><strong id="winMoves">0</strong></div>
+        <div><span>Time</span><strong id="winTime">00:00</strong></div>
+      </div>
+      <div class="win-actions">
+        <button id="winPlayAgain" class="btn btn-primary">Play Again</button>
+        <button id="winClose" class="btn btn-ghost">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
